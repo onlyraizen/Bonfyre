@@ -1,125 +1,110 @@
 import { useEffect, useState } from 'react';
-import { UserPlus, UserCheck, UserX, Clock, Loader2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { UserPlus, UserMinus, Check, X, Clock, Users, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { friendApi } from '../../api/friendApi';
 import useFriendStore from '../../store/friendStore';
 
-/**
- * Shows the appropriate friend action button based on relationship state.
- *
- * Props:
- * - userId: target user's ID
- * - compact: boolean (small pill style for use in suggestion lists)
- * - onStateChange: callback(newState) after any action
- */
-export default function FriendButton({ userId, compact = false, onStateChange }) {
+export default function FriendButton({ userId, compact = false, showMessage = true }) {
+  const navigate = useNavigate();
   const [relationship, setRelationship] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
+  const [actioning, setActioning] = useState(false);
 
-  const { sendRequest, acceptRequest, removeFriendship } = useFriendStore();
+  const { loadFriends, loadPending } = useFriendStore();
 
-  // Load initial relationship state
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-
-    const load = async () => {
-      setLoading(true);
-      try {
-        const data = await friendApi.getRelationship(userId);
-        if (!cancelled) setRelationship(data);
-      } catch {
-        if (!cancelled) setRelationship({ state: 'none', friendshipId: null });
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
-
-  const updateState = (newState, newFriendshipId = null) => {
-    const updated = { state: newState, friendshipId: newFriendshipId };
-    setRelationship(updated);
-    if (onStateChange) onStateChange(updated);
+  const refreshRelationship = async () => {
+    try {
+      const data = await friendApi.getStatus(userId);
+      setRelationship(data);
+    } catch {
+      setRelationship({ state: 'none' });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSend = async () => {
-    setActionLoading(true);
+  useEffect(() => {
+    if (!userId) return;
+    refreshRelationship();
+  }, [userId]);
+
+  const handleSendRequest = async () => {
+    setActioning(true);
     try {
-      const dto = await sendRequest(userId);
-      updateState('pending_outgoing', dto.id);
-      toast.success('Friend request sent! 🔥');
+      await friendApi.sendRequest(userId);
+      toast.success('Friend request sent!');
+      await refreshRelationship();
+      loadPending();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to send request');
     } finally {
-      setActionLoading(false);
+      setActioning(false);
     }
   };
 
   const handleAccept = async () => {
     if (!relationship?.friendshipId) return;
-    setActionLoading(true);
+    setActioning(true);
     try {
-      await acceptRequest(relationship.friendshipId);
-      updateState('friends', relationship.friendshipId);
-      toast.success("You're now friends! 🎉");
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to accept');
+      await friendApi.accept(relationship.friendshipId);
+      toast.success('Friend request accepted! 🎉');
+      await refreshRelationship();
+      loadFriends();
+      loadPending();
+    } catch {
+      toast.error('Failed to accept');
     } finally {
-      setActionLoading(false);
+      setActioning(false);
     }
   };
 
-  const handleRemove = async (confirmMessage, successMessage) => {
+  const handleCancelOrReject = async () => {
     if (!relationship?.friendshipId) return;
-    if (confirmMessage && !window.confirm(confirmMessage)) return;
-
-    setActionLoading(true);
+    setActioning(true);
     try {
-      await removeFriendship(relationship.friendshipId);
-      updateState('none', null);
-      if (successMessage) toast.success(successMessage);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to remove');
+      await friendApi.remove(relationship.friendshipId);
+      toast.success(relationship.state === 'pending_outgoing' ? 'Request cancelled' : 'Request rejected');
+      await refreshRelationship();
+      loadPending();
+    } catch {
+      toast.error('Failed');
     } finally {
-      setActionLoading(false);
+      setActioning(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className={compact ? 'w-16 h-6' : 'w-28 h-9'} aria-label="Loading">
-        <Loader2 className="w-4 h-4 animate-spin text-discord-text-muted mx-auto" />
-      </div>
-    );
-  }
+  const handleUnfriend = async () => {
+    if (!relationship?.friendshipId) return;
+    if (!window.confirm('Remove this friend?')) return;
+    setActioning(true);
+    try {
+      await friendApi.remove(relationship.friendshipId);
+      toast.success('Friend removed');
+      await refreshRelationship();
+      loadFriends();
+    } catch {
+      toast.error('Failed to unfriend');
+    } finally {
+      setActioning(false);
+    }
+  };
 
-  if (!relationship || relationship.state === 'self') {
-    return null;
-  }
+  if (loading || !relationship || relationship.state === 'self') return null;
 
-  const sizeClass = compact
-    ? 'px-2.5 py-1 text-xs'
-    : 'px-4 py-2 text-sm';
+  const btnBase = compact
+    ? 'px-3 py-1 text-xs rounded-full font-semibold flex items-center gap-1'
+    : 'px-4 py-2 text-sm rounded-full font-semibold flex items-center gap-2';
 
-  const iconSize = compact ? 'w-3 h-3' : 'w-4 h-4';
-  const buttonBase = `flex items-center gap-1.5 rounded-full font-semibold transition-colors disabled:opacity-60`;
-
-  // ─── Render the correct button based on state ──────────
   if (relationship.state === 'none') {
     return (
       <button
-        onClick={handleSend}
-        disabled={actionLoading}
-        className={`${buttonBase} ${sizeClass} bg-discord-green hover:bg-green-600 text-white`}
+        onClick={handleSendRequest}
+        disabled={actioning}
+        className={`${btnBase} bg-discord-green hover:bg-green-600 text-white disabled:opacity-60`}
       >
-        {actionLoading ? <Loader2 className={`${iconSize} animate-spin`} /> : <UserPlus className={iconSize} />}
-        <span>Add{compact ? '' : ' Friend'}</span>
+        <UserPlus className={compact ? 'w-3 h-3' : 'w-4 h-4'} />
+        Add
       </button>
     );
   }
@@ -127,37 +112,33 @@ export default function FriendButton({ userId, compact = false, onStateChange })
   if (relationship.state === 'pending_outgoing') {
     return (
       <button
-        onClick={() =>
-          handleRemove('Cancel this friend request?', 'Request cancelled')
-        }
-        disabled={actionLoading}
-        className={`${buttonBase} ${sizeClass} bg-discord-bg-input hover:bg-discord-red hover:text-white text-discord-text-secondary`}
-        title="Click to cancel"
+        onClick={handleCancelOrReject}
+        disabled={actioning}
+        className={`${btnBase} bg-discord-bg-input hover:bg-discord-red hover:text-white text-discord-text-secondary disabled:opacity-60`}
       >
-        {actionLoading ? <Loader2 className={`${iconSize} animate-spin`} /> : <Clock className={iconSize} />}
-        <span>Pending</span>
+        <Clock className={compact ? 'w-3 h-3' : 'w-4 h-4'} />
+        Pending
       </button>
     );
   }
 
   if (relationship.state === 'pending_incoming') {
     return (
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         <button
           onClick={handleAccept}
-          disabled={actionLoading}
-          className={`${buttonBase} ${sizeClass} bg-discord-primary hover:bg-indigo-500 text-white`}
+          disabled={actioning}
+          className={`${btnBase} bg-discord-green hover:bg-green-600 text-white disabled:opacity-60`}
         >
-          {actionLoading ? <Loader2 className={`${iconSize} animate-spin`} /> : <UserCheck className={iconSize} />}
-          <span>Accept</span>
+          <Check className={compact ? 'w-3 h-3' : 'w-4 h-4'} />
+          Accept
         </button>
         <button
-          onClick={() => handleRemove(null, 'Request rejected')}
-          disabled={actionLoading}
-          className={`${buttonBase} ${sizeClass} bg-discord-bg-input hover:bg-discord-red hover:text-white text-discord-text-secondary`}
-          aria-label="Reject"
+          onClick={handleCancelOrReject}
+          disabled={actioning}
+          className={`${btnBase} bg-discord-bg-input hover:bg-discord-red hover:text-white text-discord-text-secondary disabled:opacity-60`}
         >
-          <UserX className={iconSize} />
+          <X className={compact ? 'w-3 h-3' : 'w-4 h-4'} />
         </button>
       </div>
     );
@@ -165,27 +146,27 @@ export default function FriendButton({ userId, compact = false, onStateChange })
 
   if (relationship.state === 'friends') {
     return (
-      <button
-        onClick={() =>
-          handleRemove(
-            'Remove this friend? You can re-add them later.',
-            'Friend removed'
-          )
-        }
-        disabled={actionLoading}
-        className={`${buttonBase} ${sizeClass} bg-discord-bg-input hover:bg-discord-red hover:text-white text-discord-text-secondary group`}
-      >
-        {actionLoading ? (
-          <Loader2 className={`${iconSize} animate-spin`} />
-        ) : (
-          <>
-            <UserCheck className={`${iconSize} group-hover:hidden`} />
-            <UserX className={`${iconSize} hidden group-hover:inline`} />
-          </>
+      <div className="flex items-center gap-2">
+        {showMessage && !compact && (
+          <button
+            onClick={() => navigate(`/messages/${userId}`)}
+            className={`${btnBase} bg-discord-primary hover:bg-indigo-500 text-white`}
+          >
+            <MessageSquare className="w-4 h-4" />
+            Message
+          </button>
         )}
-        <span className="group-hover:hidden">Friends</span>
-        <span className="hidden group-hover:inline">Unfriend</span>
-      </button>
+        <button
+          onClick={handleUnfriend}
+          disabled={actioning}
+          className={`${btnBase} bg-discord-bg-input hover:bg-discord-red hover:text-white text-discord-text-secondary group disabled:opacity-60`}
+        >
+          <Users className={`${compact ? 'w-3 h-3' : 'w-4 h-4'} group-hover:hidden`} />
+          <UserMinus className={`${compact ? 'w-3 h-3' : 'w-4 h-4'} hidden group-hover:inline`} />
+          <span className="group-hover:hidden">Friends</span>
+          <span className="hidden group-hover:inline">Remove</span>
+        </button>
+      </div>
     );
   }
 

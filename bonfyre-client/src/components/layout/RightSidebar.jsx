@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { userApi } from '../../api/userApi';
 import Avatar from '../ui/Avatar';
-import SearchBar from './SearchBar';
 import FriendButton from '../friend/FriendButton';
 import useFriendStore from '../../store/friendStore';
 
@@ -26,9 +25,7 @@ export default function RightSidebar() {
     load();
   }, [friends.length, pendingRequests.length]);
 
-  const goToProfile = (id) => {
-    navigate(`/profile/${id}`);
-  };
+  const goToProfile = (id) => navigate(`/profile/${id}`);
 
   const topSuggestions = suggestions.slice(0, 3);
   const secondarySuggestions = suggestions.slice(3);
@@ -36,8 +33,6 @@ export default function RightSidebar() {
   return (
     <aside className="hidden lg:flex flex-col w-72 bg-discord-bg-dark border-l border-discord-border flex-shrink-0 overflow-y-auto">
       <div className="p-4 space-y-5">
-        <SearchBar />
-
         <section>
           <h3 className="text-xs font-bold uppercase text-discord-text-secondary tracking-wide mb-2 px-1">
             Add a Friend

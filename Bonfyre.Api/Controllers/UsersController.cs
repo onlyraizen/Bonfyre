@@ -60,25 +60,28 @@ public class UsersController : ControllerBase
 
     [HttpGet("suggestions")]
     [ProducesResponseType(typeof(IEnumerable<UserPublicDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<UserPublicDto>>> Suggestions([FromQuery] int limit = 5)
+public async Task<ActionResult<IEnumerable<UserPublicDto>>> Suggestions([FromQuery] int limit = 5)
     {
-        var currentUserId = User.GetUserId();
-        limit = Math.Clamp(limit, 1, 20);
+     var currentUserId = User.GetUserId();
+     limit = Math.Clamp(limit, 1, 20);
 
-        var connectedUserIds = await _db.Friendships
-            .Where(f => f.RequesterId == currentUserId || f.AddresseeId == currentUserId)
-            .Select(f => f.RequesterId == currentUserId ? f.AddresseeId : f.RequesterId)
-            .ToListAsync();
+     // Exclude anyone with ANY existing friendship (pending, accepted, or rejected)
+     // so we don't suggest users who already have a relationship with the current user.
+     var connectedUserIds = await _db.Friendships
+        .Where(f => f.RequesterId == currentUserId || f.AddresseeId == currentUserId)
+        .Select(f => f.RequesterId == currentUserId ? f.AddresseeId : f.RequesterId)
+        .Distinct()
+        .ToListAsync();
 
         var excludedIds = new HashSet<int>(connectedUserIds) { currentUserId };
 
-        var users = await _db.Users
-            .Where(u => !excludedIds.Contains(u.Id))
-            .OrderByDescending(u => u.CreatedAt)
-            .Take(limit)
-            .ToListAsync();
+     var users = await _db.Users
+        .Where(u => !excludedIds.Contains(u.Id))
+        .OrderByDescending(u => u.CreatedAt)
+        .Take(limit)
+        .ToListAsync();
 
-        var dtos = users.Select(u => MapToPublicDto(u, 0, 0)).ToList();
+     var dtos = users.Select(u => MapToPublicDto(u, 0, 0)).ToList();
         return Ok(dtos);
     }
 

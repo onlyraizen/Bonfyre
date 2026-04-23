@@ -4,6 +4,7 @@ import AppRoutes from './routes/AppRoutes';
 import useAuthStore from './store/authStore';
 import useFriendStore from './store/friendStore';
 import usePostStore from './store/postStore';
+import useMessageStore from './store/messageStore';
 
 function App() {
   const loadUser = useAuthStore((state) => state.loadUser);
@@ -12,6 +13,7 @@ function App() {
   const loadPending = useFriendStore((state) => state.loadPending);
   const resetFriends = useFriendStore((state) => state.reset);
   const resetPosts = usePostStore((state) => state.reset);
+  const resetMessages = useMessageStore((state) => state.reset);
 
   useEffect(() => {
     loadUser();
@@ -24,8 +26,9 @@ function App() {
     } else {
       resetFriends();
       resetPosts();
+      resetMessages();
     }
-  }, [isAuthenticated, loadFriends, loadPending, resetFriends, resetPosts]);
+  }, [isAuthenticated, loadFriends, loadPending, resetFriends, resetPosts, resetMessages]);
 
   return (
     <>
@@ -39,16 +42,10 @@ function App() {
             border: '1px solid #3f4147',
           },
           success: {
-            iconTheme: {
-              primary: '#23a559',
-              secondary: '#f2f3f5',
-            },
+            iconTheme: { primary: '#23a559', secondary: '#f2f3f5' },
           },
           error: {
-            iconTheme: {
-              primary: '#f23f43',
-              secondary: '#f2f3f5',
-            },
+            iconTheme: { primary: '#f23f43', secondary: '#f2f3f5' },
           },
         }}
       />

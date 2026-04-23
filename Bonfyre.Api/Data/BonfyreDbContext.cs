@@ -14,75 +14,58 @@ public class BonfyreDbContext : DbContext
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<PostLike> PostLikes => Set<PostLike>();
+    public DbSet<Message> Messages => Set<Message>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        // ─── User uniqueness ──────────────────────────────
-        modelBuilder.Entity<User>()
-            .HasIndex(u => u.Username)
-            .IsUnique();
+        // User
+        modelBuilder.Entity<User>().HasIndex(u => u.Username).IsUnique();
+        modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
 
-        modelBuilder.Entity<User>()
-            .HasIndex(u => u.Email)
-            .IsUnique();
-
-        // ─── Friendship constraints ───────────────────────
+        // Friendship
         modelBuilder.Entity<Friendship>()
-            .HasIndex(f => new { f.RequesterId, f.AddresseeId })
-            .IsUnique();
-
+            .HasIndex(f => new { f.RequesterId, f.AddresseeId }).IsUnique();
         modelBuilder.Entity<Friendship>()
-            .HasOne(f => f.Requester)
-            .WithMany()
-            .HasForeignKey(f => f.RequesterId)
+            .HasOne(f => f.Requester).WithMany().HasForeignKey(f => f.RequesterId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Friendship>()
+            .HasOne(f => f.Addressee).WithMany().HasForeignKey(f => f.AddresseeId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<Friendship>()
-            .HasOne(f => f.Addressee)
-            .WithMany()
-            .HasForeignKey(f => f.AddresseeId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        // ─── Post ─────────────────────────────────────────
+        // Post
         modelBuilder.Entity<Post>()
-            .HasOne(p => p.Author)
-            .WithMany()
-            .HasForeignKey(p => p.AuthorId)
+            .HasOne(p => p.Author).WithMany().HasForeignKey(p => p.AuthorId)
             .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<Post>().HasIndex(p => p.CreatedAt);
 
-        modelBuilder.Entity<Post>()
-            .HasIndex(p => p.CreatedAt);
-
-        // ─── Comment ──────────────────────────────────────
+        // Comment
         modelBuilder.Entity<Comment>()
-            .HasOne(c => c.Post)
-            .WithMany()
-            .HasForeignKey(c => c.PostId)
+            .HasOne(c => c.Post).WithMany().HasForeignKey(c => c.PostId)
             .OnDelete(DeleteBehavior.Cascade);
-
         modelBuilder.Entity<Comment>()
-            .HasOne(c => c.Author)
-            .WithMany()
-            .HasForeignKey(c => c.AuthorId)
+            .HasOne(c => c.Author).WithMany().HasForeignKey(c => c.AuthorId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // ─── PostLike (unique per post+user) ──────────────
+        // PostLike
         modelBuilder.Entity<PostLike>()
-            .HasIndex(l => new { l.PostId, l.UserId })
-            .IsUnique();
-
+            .HasIndex(l => new { l.PostId, l.UserId }).IsUnique();
         modelBuilder.Entity<PostLike>()
-            .HasOne(l => l.Post)
-            .WithMany()
-            .HasForeignKey(l => l.PostId)
+            .HasOne(l => l.Post).WithMany().HasForeignKey(l => l.PostId)
             .OnDelete(DeleteBehavior.Cascade);
-
         modelBuilder.Entity<PostLike>()
-            .HasOne(l => l.User)
-            .WithMany()
-            .HasForeignKey(l => l.UserId)
+            .HasOne(l => l.User).WithMany().HasForeignKey(l => l.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Message
+        modelBuilder.Entity<Message>()
+            .HasOne(m => m.Sender).WithMany().HasForeignKey(m => m.SenderId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Message>()
+            .HasOne(m => m.Receiver).WithMany().HasForeignKey(m => m.ReceiverId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Message>().HasIndex(m => m.CreatedAt);
+        modelBuilder.Entity<Message>().HasIndex(m => new { m.SenderId, m.ReceiverId });
     }
 }

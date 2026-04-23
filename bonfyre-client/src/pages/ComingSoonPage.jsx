@@ -1,32 +1,21 @@
-import { Construction } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Sparkles } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
-import Button from '../components/ui/Button';
 
-export default function ComingSoonPage({ title = 'Coming Soon', phase, description }) {
-  const navigate = useNavigate();
-
+export default function ComingSoonPage({ title = 'Coming Soon', phase }) {
   return (
     <AppShell pageTitle={title}>
-      <div className="flex flex-col items-center justify-center h-full py-20 px-6 text-center">
-        <div className="w-20 h-20 bg-discord-primary/20 rounded-full flex items-center justify-center mb-5">
-          <Construction className="w-10 h-10 text-discord-primary" />
-        </div>
-        <h2 className="text-2xl font-bold text-discord-text-primary mb-2">
-          {title}
-        </h2>
-        <p className="text-sm text-discord-text-secondary max-w-sm mb-1">
-          {description ||
-            'This feature is under construction and will land in a future phase.'}
-        </p>
-        {phase && (
-          <p className="text-xs text-discord-text-muted mt-2 mb-6">
-            Launching in Phase {phase}.
+      <div className="flex-1 flex items-center justify-center py-16 px-6">
+        <div className="flex flex-col items-center text-center max-w-md">
+          <div className="w-16 h-16 bg-discord-bg-input rounded-full flex items-center justify-center mb-4">
+            <Sparkles className="w-8 h-8 text-discord-primary" />
+          </div>
+          <h2 className="text-lg font-bold text-discord-text-primary mb-2">
+            {title} — Coming Soon
+          </h2>
+          <p className="text-sm text-discord-text-secondary">
+            This feature is under development{phase ? ` (Phase ${phase})` : ''}. Stay tuned!
           </p>
-        )}
-        <Button variant="secondary" onClick={() => navigate('/')}>
-          Back to home
-        </Button>
+        </div>
       </div>
     </AppShell>
   );
