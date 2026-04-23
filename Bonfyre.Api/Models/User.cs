@@ -24,7 +24,13 @@ public class User
     public string? Bio { get; set; }
 
     [MaxLength(20)]
-    public string Status { get; set; } = "offline"; // online | idle | dnd | offline
+    public string Status { get; set; } = "offline";
+
+    [MaxLength(500)]
+    public string? AvatarUrl { get; set; }
+
+    [MaxLength(500)]
+    public string? BannerUrl { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

@@ -1,5 +1,6 @@
 using System.Text;
 using Bonfyre.Api.Data;
+using Bonfyre.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -24,7 +25,6 @@ builder.Services.AddSwaggerGen(options =>
         Description = "Social media backend for Bonfyre 🔥 — login, friends, posts, messages, and notifications."
     });
 
-    // Add a JWT 'Authorize' button at the top of Swagger UI
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -54,6 +54,10 @@ builder.Services.AddSwaggerGen(options =>
 // ─── EF Core + SQLite ─────────────────────────────────────────
 builder.Services.AddDbContext<BonfyreDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// ─── Application Services ─────────────────────────────────────
+builder.Services.AddScoped<IPasswordService, PasswordService>();
+builder.Services.AddScoped<ITokenService, TokenService>();
 
 // ─── JWT Authentication ───────────────────────────────────────
 var jwtKey = builder.Configuration["Jwt:Key"]
